@@ -13,10 +13,11 @@ export interface SocialLink {
 }
 
 export const SITE = {
+  siteTitle: "Jerton's Homepage",
   title: 'Yutong Ji',
   handle: 'Jerton',
   description:
-    'Personal homepage of Yutong Ji, a Physics Ph.D. student at Peking University working on heavy-ion collisions and building interactive tools.',
+    'Personal homepage of Yutong Ji, a Physics Ph.D. student at Peking University working on heavy-ion collisions.',
   url: 'https://jerton.github.io',
   role: 'Ph.D. Student in Physics',
   affiliation: 'Peking University',
@@ -25,7 +26,6 @@ export const SITE = {
   avatar: '/images/avatar.jpg',
   bio: [
     'I am a Ph.D. student in Physics at Peking University, focusing on heavy-ion collisions.',
-    'Outside research, I enjoy building small interactive visualizations, maps, and web utilities through vibe coding — turning ideas and data into playful tools you can explore directly in the browser.',
   ],
   education: [
     {

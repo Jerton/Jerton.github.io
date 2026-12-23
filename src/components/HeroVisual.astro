@@ -2,107 +2,51 @@
 /**
  * Interactive Transverse-Plane Heavy-Ion Collision Collective Flow Hero
  * ---------------------------------------------------------------------
- * Simulates two Woods-Saxon projected nuclei separated by impact parameter b/(2R),
- * participant vs. spectator nucleons, almond-shaped overlap region, anisotropic
- * collective flow dN/dphi ~ 1 + 2*v2*cos(2(phi-Psi2)) + 2*v3*cos(3(phi-Psi3)),
- * and subtle solenoidal B-field curvature on outgoing tracks.
+ * Interactions:
+ * - Drag INSIDE either nucleus: reposition that nucleus (adjusts impact parameter b & Psi_2).
+ * - Drag OUTSIDE both nuclei: rotate the collision geometry around the collision midpoint.
+ * - Top-right button (or page reload): triggers a new centered collision with random
+ *   impact parameter, random orientation (v2 + v3), and freshly sampled nucleons.
  */
 ---
 
-<div class="space-y-2.5">
-  <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xs">
-    <!-- Two-Layer Interactive Stage -->
-    <div
-      id="hic-stage"
-      class="relative w-full h-[235px] sm:h-[268px] editorial-dot-grid select-none cursor-grab active:cursor-grabbing overflow-hidden"
+<div
+  id="hic-stage"
+  class="relative w-full h-[240px] sm:h-[276px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] editorial-dot-grid select-none overflow-hidden shadow-xs"
+>
+  <canvas id="hic-trails" class="absolute inset-0 w-full h-full block touch-none"></canvas>
+  <canvas id="hic-overlay" class="absolute inset-0 w-full h-full block touch-none"></canvas>
+
+  <!-- Compact top-right Collide button (only way besides reload to re-collide) -->
+  <button
+    id="hic-collide"
+    type="button"
+    aria-label="New heavy-ion collision"
+    title="New collision"
+    class="absolute top-3 right-3 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-sm text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+  >
+    <svg
+      class="w-3 h-3"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
     >
-      <canvas id="hic-trails" class="absolute inset-0 w-full h-full block touch-none"></canvas>
-      <canvas id="hic-overlay" class="absolute inset-0 w-full h-full block touch-none"></canvas>
+      <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+    </svg>
+    <span>Collide</span>
+  </button>
 
-      <!-- Minimal HUD Badges -->
-      <div class="absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
-        <span
-          id="hic-centrality"
-          class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border)] text-[var(--muted)]"
-        >
-          Mid-Central · Ψ₂ = 0°
-        </span>
-        <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border)] text-[var(--muted)]">
-          Transverse Plane (x, y)
-        </span>
-      </div>
-    </div>
-
-    <!-- Integrated Minimal Control Strip -->
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-2.5 border-t border-[var(--border)] bg-[var(--surface)] text-xs">
-      <div class="flex flex-wrap items-center gap-3 min-w-0">
-        <label class="flex items-center gap-2 text-[var(--muted)] min-w-0">
-          <span class="font-mono text-[11px] whitespace-nowrap">b/2R</span>
-          <input
-            id="hic-impact"
-            type="range"
-            min="0"
-            max="0.76"
-            step="0.01"
-            value="0.46"
-            aria-label="Normalized impact parameter b over 2R"
-            class="w-24 sm:w-28 accent-[var(--accent)] cursor-pointer"
-          />
-        </label>
-        <span
-          id="hic-readout"
-          class="font-mono text-[11px] tabular-nums text-[var(--ink-secondary)] whitespace-nowrap"
-        >
-          0.46 · v₂≈0.08
-        </span>
-      </div>
-
-      <div class="flex items-center gap-1.5">
-        <button
-          id="hic-v3"
-          type="button"
-          title="Toggle triangular flow harmonic v3"
-          class="px-2 py-1 rounded-md border border-[var(--border)] text-[11px] font-mono text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-        >
-          +v₃
-        </button>
-        <button
-          id="hic-bfield"
-          type="button"
-          title="Toggle solenoidal B-field track curvature"
-          class="px-2 py-1 rounded-md border border-[var(--border)] text-[11px] font-mono text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-        >
-          B-field
-        </button>
-        <button
-          id="hic-collide"
-          type="button"
-          class="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-[11px] font-medium hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
-        >
-          Collide
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Compact Legend & Hint Row -->
-  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-0.5 text-[11px] text-[var(--muted)]">
-    <div class="flex flex-wrap items-center gap-3">
-      <span class="inline-flex items-center gap-1.5">
-        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent)]"></span>
-        Participants &amp; flow
-      </span>
-      <span class="inline-flex items-center gap-1.5">
-        <span class="inline-block w-1.5 h-1.5 rounded-full border border-[var(--muted)]"></span>
-        Spectators
-      </span>
-      <span class="inline-flex items-center gap-1.5">
-        <span class="inline-block w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400"></span>
-        dN/dφ
-      </span>
-    </div>
-    <span class="font-mono">Drag to rotate Ψ₂ · Click to collide</span>
-  </div>
+  <!-- Minimal bottom-right subject label -->
+  <span
+    class="pointer-events-none absolute bottom-2.5 right-3.5 px-1.5 py-0.5 rounded text-[11px] font-mono text-[var(--muted)] bg-[var(--surface)]/70 backdrop-blur-[2px]"
+  >
+    Heavy-Ion Collision
+  </span>
 </div>
 
 <script>
@@ -110,14 +54,9 @@
     const stageEl = document.getElementById('hic-stage');
     const trailsCanvas = document.getElementById('hic-trails') as HTMLCanvasElement | null;
     const overlayCanvas = document.getElementById('hic-overlay') as HTMLCanvasElement | null;
-    const slider = document.getElementById('hic-impact') as HTMLInputElement | null;
-    const readoutEl = document.getElementById('hic-readout');
-    const badgeEl = document.getElementById('hic-centrality');
-    const btnV3 = document.getElementById('hic-v3');
-    const btnBField = document.getElementById('hic-bfield');
-    const btnCollide = document.getElementById('hic-collide');
+    const collideBtn = document.getElementById('hic-collide');
 
-    if (!stageEl || !trailsCanvas || !overlayCanvas || !slider || !readoutEl || !badgeEl) return;
+    if (!stageEl || !trailsCanvas || !overlayCanvas) return;
 
     const tctx = trailsCanvas.getContext('2d');
     const octx = overlayCanvas.getContext('2d');
@@ -126,19 +65,34 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const state = {
-      bFrac: 0.46,
-      psi2: 0.0,
-      psi3: 0.55,
-      enableV3: false,
-      enableBField: true,
-      flash: 0.0,
       w: 0,
       h: 0,
-      R: 50,
-      dragging: false,
-      dragMoved: false,
-      dragStartAngle: 0,
-      dragStartPsi2: 0,
+      R: 46,
+      // Centers of Nucleus A and Nucleus B in CSS px
+      ax: 0,
+      ay: 0,
+      bx: 0,
+      by: 0,
+      initialized: false,
+      psi2: 0.0,
+      psi3: 0.0,
+      rotAngle: 0.0, // rigid rotation accumulated when dragging outside nuclei
+      flash: 0.0,
+      hoveredNucleus: null as 'A' | 'B' | null,
+      mode: null as 'drag-A' | 'drag-B' | 'rotate' | null,
+      // Nucleus drag offset
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      // Outside-nucleus rotation anchor
+      rotCx: 0,
+      rotCy: 0,
+      rotStartPointerAngle: 0,
+      rotStartVecAx: 0,
+      rotStartVecAy: 0,
+      rotStartVecBx: 0,
+      rotStartVecBy: 0,
+      rotStartAngle: 0,
+      rotStartPsi3: 0,
       visible: true,
     };
 
@@ -158,7 +112,7 @@
       palette.border = cs.getPropertyValue('--border-strong').trim() || (isDark ? '#343946' : '#d4d3ce');
     }
 
-    // Deterministic projected Woods-Saxon-like nucleon distribution
+    // Projected Woods-Saxon-like nucleon distribution inside a unit disk
     function makeNucleons(seedOffset: number, count: number) {
       let s = seedOffset >>> 0;
       const rand = () => {
@@ -175,47 +129,67 @@
       return pts;
     }
 
-    let nucleonsA = makeNucleons(13701, 34);
-    let nucleonsB = makeNucleons(27183, 34);
+    let nucleonsA: Array<{ ux: number; uy: number }> = [];
+    let nucleonsB: Array<{ ux: number; uy: number }> = [];
 
-    function getFlowParams() {
-      const b = state.bFrac;
+    function clampPos(x: number, y: number) {
+      const pad = Math.min(state.R * 0.72, 34);
+      return {
+        x: Math.max(pad, Math.min(state.w - pad, x)),
+        y: Math.max(pad, Math.min(state.h - pad, y)),
+      };
+    }
+
+    function getGeometry() {
+      const dx = state.bx - state.ax;
+      const dy = state.by - state.ay;
+      const b = Math.hypot(dx, dy);
+      const R = state.R;
+      const bFrac = b / (2 * R);
+      const cx = (state.ax + state.bx) * 0.5;
+      const cy = (state.ay + state.by) * 0.5;
+      if (b > 1e-2) {
+        state.psi2 = Math.atan2(dy, dx);
+      }
+      const overlapping = b < 2 * R - 2;
+      return { cx, cy, b, d: b * 0.5, bFrac, overlapping, psi2: state.psi2 };
+    }
+
+    // Both v2(b) and v3(b) harmonics active
+    function getFlowParams(bFrac: number) {
+      const b = Math.min(0.99, Math.max(0, bFrac));
       const v2Phys = Math.max(
         0,
         0.115 * Math.sin(Math.min(1, b / 0.62) * (Math.PI * 0.62)) * (1 - 0.35 * Math.pow(b, 3))
       );
       const v2Vis = Math.min(0.24, v2Phys * 2.15);
-      const v3Phys = state.enableV3 ? 0.032 * (0.75 + 0.5 * (1 - b)) : 0;
-      const v3Vis = state.enableV3 ? 0.095 : 0;
-      return { v2Phys, v2Vis, v3Phys, v3Vis };
+      const v3Vis = 0.088 * (0.72 + 0.42 * (1 - b));
+      return { v2Vis, v3Vis };
     }
 
-    function angularWeight(phi: number, v2Vis: number, v3Vis: number) {
+    function angularWeight(phi: number, psi2: number, v2Vis: number, v3Vis: number) {
       return (
         1 +
-        2 * v2Vis * Math.cos(2 * (phi - state.psi2)) +
+        2 * v2Vis * Math.cos(2 * (phi - psi2)) +
         2 * v3Vis * Math.cos(3 * (phi - state.psi3))
       );
     }
 
-    function sampleFlowAngle(v2Vis: number, v3Vis: number) {
+    function sampleFlowAngle(psi2: number, v2Vis: number, v3Vis: number) {
       const maxW = 1 + 2 * v2Vis + 2 * v3Vis;
       for (let tries = 0; tries < 20; tries++) {
         const phi = Math.random() * Math.PI * 2;
-        if (Math.random() * maxW <= angularWeight(phi, v2Vis, v3Vis)) return phi;
+        if (Math.random() * maxW <= angularWeight(phi, psi2, v2Vis, v3Vis)) return phi;
       }
       return Math.random() * Math.PI * 2;
     }
 
-    function sampleOverlapPoint() {
-      const cx = state.w * 0.5;
-      const cy = state.h * 0.5;
+    function sampleOverlapPoint(cx: number, cy: number, d: number, psi2: number) {
       const R = state.R;
-      const d = state.bFrac * R;
-      const cosP = Math.cos(state.psi2);
-      const sinP = Math.sin(state.psi2);
-      const xMax = Math.max(4, R - d);
-      const yMax = Math.sqrt(Math.max(16, R * R - d * d));
+      const cosP = Math.cos(psi2);
+      const sinP = Math.sin(psi2);
+      const xMax = Math.max(2, R - d);
+      const yMax = Math.sqrt(Math.max(4, R * R - d * d));
 
       for (let tries = 0; tries < 24; tries++) {
         const lx = (Math.random() * 2 - 1) * xMax;
@@ -241,28 +215,44 @@
       age: number;
       maxAge: number;
       accent: boolean;
+      alive: boolean;
     }
 
     const MAX_PARTICLES = 180;
     const particles: Particle[] = [];
 
     function spawnParticle(p: Partial<Particle>, staggerAge = false): Particle {
-      const { v2Vis, v3Vis } = getFlowParams();
-      const origin = sampleOverlapPoint();
-      const phi = sampleFlowAngle(v2Vis, v3Vis);
-      const boost = angularWeight(phi, v2Vis * 0.75, v3Vis * 0.65);
+      const { cx, cy, d, bFrac, overlapping, psi2 } = getGeometry();
+      if (!overlapping) {
+        p.alive = false;
+        p.x = cx;
+        p.y = cy;
+        p.phi = 0;
+        p.speed = 0;
+        p.omega = 0;
+        p.age = 0;
+        p.maxAge = 60;
+        p.accent = false;
+        return p as Particle;
+      }
+
+      const { v2Vis, v3Vis } = getFlowParams(bFrac);
+      const origin = sampleOverlapPoint(cx, cy, d, psi2);
+      const phi = sampleFlowAngle(psi2, v2Vis, v3Vis);
+      const boost = angularWeight(phi, psi2, v2Vis * 0.75, v3Vis * 0.65);
       const speed = (1.1 + Math.random() * 1.1) * (0.78 + 0.34 * boost);
       const charge = Math.random() < 0.5 ? 1 : -1;
       const age = staggerAge ? Math.random() * 72 : 0;
 
+      p.alive = true;
       p.x = origin.x;
       p.y = origin.y;
       p.phi = phi;
       p.speed = speed;
-      p.omega = (charge * 0.0085) / (0.65 + speed * 0.55);
+      p.omega = (charge * 0.0075) / (0.65 + speed * 0.55);
       p.age = age;
       p.maxAge = 55 + Math.random() * 55;
-      p.accent = Math.cos(2 * (phi - state.psi2)) > 0.25 || Math.random() < 0.22;
+      p.accent = Math.cos(2 * (phi - psi2)) > 0.25 || Math.random() < 0.24;
 
       if (staggerAge && age > 0) {
         const dist = speed * age * 0.82;
@@ -272,45 +262,10 @@
       return p as Particle;
     }
 
-    function initParticles() {
-      particles.length = 0;
-      for (let i = 0; i < MAX_PARTICLES; i++) {
-        particles.push(spawnParticle({}, true));
-      }
-    }
-
-    function activeParticleCount() {
-      const overlapFactor = Math.max(0.28, Math.pow(1 - state.bFrac, 0.85));
+    function activeParticleCount(bFrac: number, overlapping: boolean) {
+      if (!overlapping) return 0;
+      const overlapFactor = Math.max(0.16, Math.pow(Math.max(0, 1 - bFrac), 0.85));
       return Math.floor(MAX_PARTICLES * overlapFactor);
-    }
-
-    function styleToggle(btn: HTMLElement | null, active: boolean) {
-      if (!btn) return;
-      if (active) {
-        btn.style.backgroundColor = 'var(--accent-soft)';
-        btn.style.color = 'var(--accent)';
-        btn.style.borderColor = 'var(--accent)';
-      } else {
-        btn.style.backgroundColor = 'transparent';
-        btn.style.color = 'var(--muted)';
-        btn.style.borderColor = 'var(--border)';
-      }
-    }
-
-    function updateHud() {
-      const { v2Phys, v3Phys } = getFlowParams();
-      const b = state.bFrac;
-      const v3Str = state.enableV3 ? ` · v₃≈${v3Phys.toFixed(2)}` : '';
-      readoutEl!.textContent = `${b.toFixed(2)} · v₂≈${v2Phys.toFixed(2)}${v3Str}`;
-
-      let label = 'Mid-Central';
-      if (b < 0.16) label = 'Central';
-      else if (b > 0.6) label = 'Peripheral';
-      const deg = Math.round((((state.psi2 * 180) / Math.PI) % 180 + 180) % 180);
-      badgeEl!.textContent = `${label} · Ψ₂ = ${deg}°`;
-
-      styleToggle(btnV3, state.enableV3);
-      styleToggle(btnBField, state.enableBField);
     }
 
     function clearTrails() {
@@ -318,13 +273,54 @@
       tctx!.clearRect(0, 0, state.w, state.h);
     }
 
+    /**
+     * Generates a fresh collision centered exactly at the stage midpoint,
+     * with random impact parameter, random reaction-plane angle (full 0..2pi),
+     * random v3 orientation, and newly sampled Woods-Saxon nucleons.
+     */
+    function startNewCollision(staggerInitial = false) {
+      const cx = state.w * 0.5;
+      const cy = state.h * 0.5;
+      const R = state.R;
+
+      const initBFrac = 0.20 + Math.random() * 0.44; // b/(2R) in [0.20, 0.64]
+      const d = initBFrac * R;
+      const angle = Math.random() * Math.PI * 2;
+
+      state.ax = cx - Math.cos(angle) * d;
+      state.ay = cy - Math.sin(angle) * d;
+      state.bx = cx + Math.cos(angle) * d;
+      state.by = cy + Math.sin(angle) * d;
+      state.psi2 = angle;
+      state.psi3 = Math.random() * ((Math.PI * 2) / 3);
+      state.rotAngle = 0;
+      state.initialized = true;
+
+      const seed = Math.floor(Math.random() * 1000000);
+      nucleonsA = makeNucleons(seed + 13701, 34);
+      nucleonsB = makeNucleons(seed + 27183, 34);
+
+      clearTrails();
+      state.flash = staggerInitial ? 0.45 : 1.0;
+
+      particles.length = 0;
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        particles.push(spawnParticle({}, staggerInitial));
+      }
+      renderFrame(1);
+    }
+
     function resize() {
       const rect = stageEl!.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const prevW = state.w;
+      const prevH = state.h;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
       state.w = rect.width;
       state.h = rect.height;
-      state.R = Math.min(rect.width * 0.15, rect.height * 0.24, 52);
+      // Keep R sized so full 360° centered collisions always fit cleanly vertically
+      state.R = Math.min(rect.width * 0.14, rect.height * 0.205, 48);
 
       [trailsCanvas!, overlayCanvas!].forEach((c) => {
         c.width = Math.floor(rect.width * dpr);
@@ -332,51 +328,48 @@
         c.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
       });
 
-      clearTrails();
-      initParticles();
-      renderFrame(1);
-    }
-
-    function triggerBurst(resampleNucleons = false) {
-      if (resampleNucleons) {
-        const seed = Math.floor(Math.random() * 100000);
-        nucleonsA = makeNucleons(seed + 11, 34);
-        nucleonsB = makeNucleons(seed + 97, 34);
-        if (state.enableV3) state.psi3 = Math.random() * ((Math.PI * 2) / 3);
+      if (!state.initialized) {
+        startNewCollision(true);
+      } else {
+        if (prevW > 0 && prevH > 0) {
+          const sx = state.w / prevW;
+          const sy = state.h / prevH;
+          const pA = clampPos(state.ax * sx, state.ay * sy);
+          const pB = clampPos(state.bx * sx, state.by * sy);
+          state.ax = pA.x;
+          state.ay = pA.y;
+          state.bx = pB.x;
+          state.by = pB.y;
+        }
+        clearTrails();
+        renderFrame(1);
       }
-      state.flash = 1.0;
-      const n = activeParticleCount();
-      for (let i = 0; i < n; i++) {
-        spawnParticle(particles[i], false);
-      }
-      if (reducedMotion) renderFrame(1);
     }
 
     function renderFrame(dt: number) {
-      const { w, h, R, bFrac, psi2 } = state;
+      const { w, h, R } = state;
       if (!w || !h) return;
-      const cx = w * 0.5;
-      const cy = h * 0.5;
-      const d = bFrac * R;
-      const { v2Vis, v3Vis } = getFlowParams();
+      const { cx, cy, bFrac, overlapping, psi2 } = getGeometry();
+      const { v2Vis, v3Vis } = getFlowParams(bFrac);
 
-      // 1) Transparent Trails Canvas: destination-out fade avoids 8-bit light-mode ghosting
-      //    and lets the subtle editorial dot-grid show cleanly behind tracks.
+      // 1) Transparent trails layer with destination-out fade
       tctx!.save();
       tctx!.globalCompositeOperation = 'destination-out';
       tctx!.fillStyle = `rgba(0, 0, 0, ${Math.min(0.28, 0.13 * dt)})`;
       tctx!.fillRect(0, 0, w, h);
       tctx!.restore();
 
-      const activeN = activeParticleCount();
+      const activeN = activeParticleCount(bFrac, overlapping);
       tctx!.lineWidth = 1.25;
       tctx!.lineCap = 'round';
 
       for (let i = 0; i < activeN; i++) {
         const p = particles[i];
-        if (state.enableBField) {
-          p.phi += p.omega * dt;
+        if (!p.alive) {
+          spawnParticle(p, false);
+          continue;
         }
+        p.phi += p.omega * dt;
         const nx = p.x + Math.cos(p.phi) * p.speed * dt;
         const ny = p.y + Math.sin(p.phi) * p.speed * dt;
 
@@ -399,91 +392,111 @@
       }
       tctx!.globalAlpha = 1;
 
-      // 2) Crisp Overlay Canvas: Nuclei, Almond Overlap, Participants, Polar dN/dphi
+      // 2) Crisp geometry overlay
       octx!.clearRect(0, 0, w, h);
-      octx!.save();
-      octx!.translate(cx, cy);
 
-      const polarR = Math.min(w * 0.38, h * 0.40);
+      if (overlapping) {
+        const polarR = Math.min(w * 0.36, h * 0.40, 108);
 
-      // Subtle polar reference circle
-      octx!.beginPath();
-      octx!.arc(0, 0, polarR, 0, Math.PI * 2);
-      octx!.strokeStyle = palette.border;
-      octx!.globalAlpha = 0.5;
-      octx!.lineWidth = 1;
-      octx!.setLineDash([3, 4]);
-      octx!.stroke();
-      octx!.setLineDash([]);
+        octx!.save();
+        octx!.translate(cx, cy);
 
-      // Live dN/dphi harmonic contour
-      octx!.beginPath();
-      const steps = 120;
-      for (let s = 0; s <= steps; s++) {
-        const ang = (s / steps) * Math.PI * 2;
-        const r = polarR * (0.72 + 0.28 * angularWeight(ang, v2Vis * 1.15, v3Vis * 1.15));
-        const px = Math.cos(ang) * r;
-        const py = Math.sin(ang) * r;
-        if (s === 0) octx!.moveTo(px, py);
-        else octx!.lineTo(px, py);
+        // Subtle polar reference circle
+        octx!.beginPath();
+        octx!.arc(0, 0, polarR, 0, Math.PI * 2);
+        octx!.strokeStyle = palette.border;
+        octx!.globalAlpha = 0.45;
+        octx!.lineWidth = 1;
+        octx!.setLineDash([3, 4]);
+        octx!.stroke();
+        octx!.setLineDash([]);
+
+        // Live v2 + v3 dN/dphi harmonic contour
+        octx!.beginPath();
+        const steps = 120;
+        for (let s = 0; s <= steps; s++) {
+          const ang = (s / steps) * Math.PI * 2;
+          const r = polarR * (0.72 + 0.28 * angularWeight(ang, psi2, v2Vis * 1.15, v3Vis * 1.15));
+          const px = Math.cos(ang) * r;
+          const py = Math.sin(ang) * r;
+          if (s === 0) octx!.moveTo(px, py);
+          else octx!.lineTo(px, py);
+        }
+        octx!.closePath();
+        octx!.strokeStyle = palette.harmonic;
+        octx!.globalAlpha = 0.66;
+        octx!.lineWidth = 1.35;
+        octx!.stroke();
+
+        // Reaction-plane axis through collision midpoint
+        octx!.rotate(psi2);
+        octx!.beginPath();
+        octx!.moveTo(-polarR * 1.14, 0);
+        octx!.lineTo(polarR * 1.14, 0);
+        octx!.strokeStyle = palette.muted;
+        octx!.globalAlpha = 0.24;
+        octx!.lineWidth = 1;
+        octx!.setLineDash([4, 4]);
+        octx!.stroke();
+        octx!.setLineDash([]);
+        octx!.restore();
+
+        // Soft almond overlap lens fill
+        octx!.save();
+        octx!.beginPath();
+        octx!.arc(state.ax, state.ay, R, 0, Math.PI * 2);
+        octx!.clip();
+        octx!.beginPath();
+        octx!.arc(state.bx, state.by, R, 0, Math.PI * 2);
+        octx!.fillStyle = palette.primary;
+        octx!.globalAlpha = 0.09 + state.flash * 0.24;
+        octx!.fill();
+        octx!.restore();
       }
-      octx!.closePath();
-      octx!.strokeStyle = palette.harmonic;
-      octx!.globalAlpha = 0.68;
-      octx!.lineWidth = 1.35;
-      octx!.stroke();
 
-      // Rotate into reaction-plane frame (x' along Psi_2)
-      octx!.rotate(psi2);
+      // Two draggable nuclei outlines
+      const drawOutline = (x: number, y: number, which: 'A' | 'B') => {
+        const active = state.mode === `drag-${which}` || state.hoveredNucleus === which;
+        octx!.save();
+        octx!.beginPath();
+        octx!.arc(x, y, R, 0, Math.PI * 2);
+        octx!.strokeStyle = active ? palette.primary : palette.muted;
+        octx!.globalAlpha = active ? 0.75 : 0.42;
+        octx!.lineWidth = active ? 1.5 : 1.1;
+        octx!.stroke();
+        octx!.restore();
+      };
 
-      // Reaction plane axis line
-      octx!.beginPath();
-      octx!.moveTo(-polarR * 1.16, 0);
-      octx!.lineTo(polarR * 1.16, 0);
-      octx!.strokeStyle = palette.muted;
-      octx!.globalAlpha = 0.26;
-      octx!.lineWidth = 1;
-      octx!.setLineDash([4, 4]);
-      octx!.stroke();
-      octx!.setLineDash([]);
+      drawOutline(state.ax, state.ay, 'A');
+      drawOutline(state.bx, state.by, 'B');
 
-      // Almond overlap fill (intersection of disk A at -d and disk B at +d)
-      octx!.save();
-      octx!.beginPath();
-      octx!.arc(-d, 0, R, 0, Math.PI * 2);
-      octx!.clip();
-      octx!.beginPath();
-      octx!.arc(d, 0, R, 0, Math.PI * 2);
-      octx!.fillStyle = palette.primary;
-      octx!.globalAlpha = 0.09 + state.flash * 0.24;
-      octx!.fill();
-      octx!.restore();
+      // Glauber nucleons rotated rigidly by state.rotAngle around each nucleus center
+      const cosR = Math.cos(state.rotAngle);
+      const sinR = Math.sin(state.rotAngle);
+      const nucR = Math.max(2.0, R * 0.056);
+      const rSq = R * R;
 
-      // Two colliding nuclei outlines
-      octx!.globalAlpha = 0.42;
-      octx!.strokeStyle = palette.muted;
-      octx!.lineWidth = 1.1;
-      octx!.beginPath();
-      octx!.arc(-d, 0, R, 0, Math.PI * 2);
-      octx!.stroke();
-      octx!.beginPath();
-      octx!.arc(d, 0, R, 0, Math.PI * 2);
-      octx!.stroke();
-
-      // Glauber nucleons: participants vs spectators
-      const nucR = Math.max(2.0, R * 0.055);
-      const drawNucleus = (pts: Array<{ ux: number; uy: number }>, centerX: number, otherX: number) => {
+      const drawNucleus = (
+        pts: Array<{ ux: number; uy: number }>,
+        nx0: number,
+        ny0: number,
+        otherX: number,
+        otherY: number
+      ) => {
         for (const pt of pts) {
-          const x = centerX + pt.ux * R;
-          const y = pt.uy * R;
+          const rx = (pt.ux * cosR - pt.uy * sinR) * R;
+          const ry = (pt.ux * sinR + pt.uy * cosR) * R;
+          const x = nx0 + rx;
+          const y = ny0 + ry;
           const dxOther = x - otherX;
-          const isParticipant = dxOther * dxOther + y * y <= R * R;
+          const dyOther = y - otherY;
+          const isParticipant = dxOther * dxOther + dyOther * dyOther <= rSq;
 
           octx!.beginPath();
           octx!.arc(x, y, isParticipant ? nucR * 1.12 : nucR * 0.85, 0, Math.PI * 2);
           if (isParticipant) {
             octx!.fillStyle = palette.primary;
-            octx!.globalAlpha = 0.82;
+            octx!.globalAlpha = 0.84;
             octx!.fill();
           } else {
             octx!.strokeStyle = palette.muted;
@@ -494,10 +507,8 @@
         }
       };
 
-      drawNucleus(nucleonsA, -d, d);
-      drawNucleus(nucleonsB, d, -d);
-
-      octx!.restore();
+      drawNucleus(nucleonsA, state.ax, state.ay, state.bx, state.by);
+      drawNucleus(nucleonsB, state.bx, state.by, state.ax, state.ay);
 
       if (state.flash > 0.005) {
         state.flash *= Math.pow(0.9, dt);
@@ -506,61 +517,154 @@
       }
     }
 
-    // Controls
-    slider.addEventListener('input', () => {
-      state.bFrac = parseFloat(slider.value);
-      updateHud();
-      if (reducedMotion) renderFrame(1);
+    // Strict inside-nucleus hit test matching the drawn disk radius R
+    function pickNucleus(x: number, y: number): 'A' | 'B' | null {
+      const hitR = state.R;
+      const dA = Math.hypot(x - state.ax, y - state.ay);
+      const dB = Math.hypot(x - state.bx, y - state.by);
+      const inA = dA <= hitR;
+      const inB = dB <= hitR;
+      if (inA && inB) return dA <= dB ? 'A' : 'B';
+      if (inA) return 'A';
+      if (inB) return 'B';
+      return null;
+    }
+
+    function updateCursor() {
+      if (state.mode) {
+        stageEl!.style.cursor = 'grabbing';
+      } else if (state.hoveredNucleus) {
+        stageEl!.style.cursor = 'move';
+      } else {
+        stageEl!.style.cursor = 'grab';
+      }
+    }
+
+    // Collide button: stop propagation so it never initiates stage rotation
+    collideBtn?.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    collideBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startNewCollision(false);
     });
 
-    btnV3?.addEventListener('click', () => {
-      state.enableV3 = !state.enableV3;
-      if (state.enableV3) state.psi3 = Math.random() * ((Math.PI * 2) / 3);
-      updateHud();
-      if (reducedMotion) renderFrame(1);
-    });
-
-    btnBField?.addEventListener('click', () => {
-      state.enableBField = !state.enableBField;
-      updateHud();
-    });
-
-    btnCollide?.addEventListener('click', () => triggerBurst(true));
-
-    // Pointer interactions: drag to rotate Psi_2, click to collide
     stageEl.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement | null)?.closest('#hic-collide')) return;
       const rect = stageEl.getBoundingClientRect();
-      const dx = e.clientX - rect.left - state.w * 0.5;
-      const dy = e.clientY - rect.top - state.h * 0.5;
-      state.dragging = true;
-      state.dragMoved = false;
-      state.dragStartAngle = Math.atan2(dy, dx);
-      state.dragStartPsi2 = state.psi2;
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const hit = pickNucleus(x, y);
+
+      if (hit) {
+        // Inside a nucleus: drag this nucleus directly
+        state.mode = hit === 'A' ? 'drag-A' : 'drag-B';
+        state.hoveredNucleus = hit;
+        if (hit === 'A') {
+          state.dragOffsetX = state.ax - x;
+          state.dragOffsetY = state.ay - y;
+        } else {
+          state.dragOffsetX = state.bx - x;
+          state.dragOffsetY = state.by - y;
+        }
+      } else {
+        // Outside both nuclei: rotate whole collision around its midpoint
+        state.mode = 'rotate';
+        state.hoveredNucleus = null;
+        state.rotCx = (state.ax + state.bx) * 0.5;
+        state.rotCy = (state.ay + state.by) * 0.5;
+        state.rotStartPointerAngle = Math.atan2(y - state.rotCy, x - state.rotCx);
+        state.rotStartVecAx = state.ax - state.rotCx;
+        state.rotStartVecAy = state.ay - state.rotCy;
+        state.rotStartVecBx = state.bx - state.rotCx;
+        state.rotStartVecBy = state.by - state.rotCy;
+        state.rotStartAngle = state.rotAngle;
+        state.rotStartPsi3 = state.psi3;
+      }
+
       stageEl.setPointerCapture(e.pointerId);
+      updateCursor();
     });
 
     stageEl.addEventListener('pointermove', (e) => {
-      if (!state.dragging) return;
       const rect = stageEl.getBoundingClientRect();
-      const dx = e.clientX - rect.left - state.w * 0.5;
-      const dy = e.clientY - rect.top - state.h * 0.5;
-      const delta = Math.atan2(dy, dx) - state.dragStartAngle;
-      if (Math.abs(delta) > 0.02) state.dragMoved = true;
-      state.psi2 = state.dragStartPsi2 + delta;
-      updateHud();
-      if (reducedMotion) renderFrame(1);
-    });
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
 
-    stageEl.addEventListener('pointerup', (e) => {
-      if (!state.dragging) return;
-      state.dragging = false;
-      if (stageEl.hasPointerCapture(e.pointerId)) {
-        stageEl.releasePointerCapture(e.pointerId);
+      if (state.mode === 'drag-A' || state.mode === 'drag-B') {
+        const pos = clampPos(x + state.dragOffsetX, y + state.dragOffsetY);
+        if (state.mode === 'drag-A') {
+          state.ax = pos.x;
+          state.ay = pos.y;
+        } else {
+          state.bx = pos.x;
+          state.by = pos.y;
+        }
+        if (reducedMotion) renderFrame(1);
+      } else if (state.mode === 'rotate') {
+        const ang = Math.atan2(y - state.rotCy, x - state.rotCx);
+        const delta = ang - state.rotStartPointerAngle;
+        const cosD = Math.cos(delta);
+        const sinD = Math.sin(delta);
+
+        const nAx = state.rotCx + state.rotStartVecAx * cosD - state.rotStartVecAy * sinD;
+        const nAy = state.rotCy + state.rotStartVecAx * sinD + state.rotStartVecAy * cosD;
+        const nBx = state.rotCx + state.rotStartVecBx * cosD - state.rotStartVecBy * sinD;
+        const nBy = state.rotCy + state.rotStartVecBx * sinD + state.rotStartVecBy * cosD;
+
+        // Preserve rigid separation b by shifting both nuclei together if rotation nears an edge
+        const pad = Math.min(state.R * 0.72, 34);
+        let shiftX = 0;
+        let shiftY = 0;
+        const minX = Math.min(nAx, nBx);
+        const maxX = Math.max(nAx, nBx);
+        const minY = Math.min(nAy, nBy);
+        const maxY = Math.max(nAy, nBy);
+        if (minX < pad) shiftX = pad - minX;
+        else if (maxX > state.w - pad) shiftX = state.w - pad - maxX;
+        if (minY < pad) shiftY = pad - minY;
+        else if (maxY > state.h - pad) shiftY = state.h - pad - maxY;
+
+        const pA = clampPos(nAx + shiftX, nAy + shiftY);
+        const pB = clampPos(nBx + shiftX, nBy + shiftY);
+        state.ax = pA.x;
+        state.ay = pA.y;
+        state.bx = pB.x;
+        state.by = pB.y;
+        state.rotAngle = state.rotStartAngle + delta;
+        state.psi3 = state.rotStartPsi3 + delta;
+        if (reducedMotion) renderFrame(1);
+      } else {
+        const nextHover = pickNucleus(x, y);
+        if (nextHover !== state.hoveredNucleus) {
+          state.hoveredNucleus = nextHover;
+          updateCursor();
+          if (reducedMotion) renderFrame(1);
+        }
       }
-      if (!state.dragMoved) triggerBurst(false);
     });
 
-    // Pause when scrolled off-screen to save battery
+    function endInteraction(e: PointerEvent) {
+      if (!state.mode) return;
+      state.mode = null;
+      if (stageEl!.hasPointerCapture(e.pointerId)) {
+        stageEl!.releasePointerCapture(e.pointerId);
+      }
+      const rect = stageEl!.getBoundingClientRect();
+      state.hoveredNucleus = pickNucleus(e.clientX - rect.left, e.clientY - rect.top);
+      updateCursor();
+    }
+
+    stageEl.addEventListener('pointerup', endInteraction);
+    stageEl.addEventListener('pointercancel', endInteraction);
+
+    stageEl.addEventListener('pointerleave', () => {
+      if (!state.mode) {
+        state.hoveredNucleus = null;
+        updateCursor();
+      }
+    });
+
     const io = new IntersectionObserver(
       (entries) => {
         state.visible = entries[0]?.isIntersecting ?? true;
@@ -580,7 +684,7 @@
     }
 
     syncTheme();
-    updateHud();
+    updateCursor();
     resize();
 
     window.addEventListener('resize', resize);
