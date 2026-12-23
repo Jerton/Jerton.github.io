@@ -1,0 +1,597 @@
+---
+/**
+ * Interactive Transverse-Plane Heavy-Ion Collision Collective Flow Hero
+ * ---------------------------------------------------------------------
+ * Simulates two Woods-Saxon projected nuclei separated by impact parameter b/(2R),
+ * participant vs. spectator nucleons, almond-shaped overlap region, anisotropic
+ * collective flow dN/dphi ~ 1 + 2*v2*cos(2(phi-Psi2)) + 2*v3*cos(3(phi-Psi3)),
+ * and subtle solenoidal B-field curvature on outgoing tracks.
+ */
+---
+
+<div class="space-y-2.5">
+  <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xs">
+    <!-- Two-Layer Interactive Stage -->
+    <div
+      id="hic-stage"
+      class="relative w-full h-[235px] sm:h-[268px] editorial-dot-grid select-none cursor-grab active:cursor-grabbing overflow-hidden"
+    >
+      <canvas id="hic-trails" class="absolute inset-0 w-full h-full block touch-none"></canvas>
+      <canvas id="hic-overlay" class="absolute inset-0 w-full h-full block touch-none"></canvas>
+
+      <!-- Minimal HUD Badges -->
+      <div class="absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
+        <span
+          id="hic-centrality"
+          class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border)] text-[var(--muted)]"
+        >
+          Mid-Central · Ψ₂ = 0°
+        </span>
+        <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border)] text-[var(--muted)]">
+          Transverse Plane (x, y)
+        </span>
+      </div>
+    </div>
+
+    <!-- Integrated Minimal Control Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-2.5 border-t border-[var(--border)] bg-[var(--surface)] text-xs">
+      <div class="flex flex-wrap items-center gap-3 min-w-0">
+        <label class="flex items-center gap-2 text-[var(--muted)] min-w-0">
+          <span class="font-mono text-[11px] whitespace-nowrap">b/2R</span>
+          <input
+            id="hic-impact"
+            type="range"
+            min="0"
+            max="0.76"
+            step="0.01"
+            value="0.46"
+            aria-label="Normalized impact parameter b over 2R"
+            class="w-24 sm:w-28 accent-[var(--accent)] cursor-pointer"
+          />
+        </label>
+        <span
+          id="hic-readout"
+          class="font-mono text-[11px] tabular-nums text-[var(--ink-secondary)] whitespace-nowrap"
+        >
+          0.46 · v₂≈0.08
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          id="hic-v3"
+          type="button"
+          title="Toggle triangular flow harmonic v3"
+          class="px-2 py-1 rounded-md border border-[var(--border)] text-[11px] font-mono text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+        >
+          +v₃
+        </button>
+        <button
+          id="hic-bfield"
+          type="button"
+          title="Toggle solenoidal B-field track curvature"
+          class="px-2 py-1 rounded-md border border-[var(--border)] text-[11px] font-mono text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+        >
+          B-field
+        </button>
+        <button
+          id="hic-collide"
+          type="button"
+          class="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-[11px] font-medium hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
+        >
+          Collide
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Legend & Hint Row -->
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-0.5 text-[11px] text-[var(--muted)]">
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent)]"></span>
+        Participants &amp; flow
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-block w-1.5 h-1.5 rounded-full border border-[var(--muted)]"></span>
+        Spectators
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-block w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400"></span>
+        dN/dφ
+      </span>
+    </div>
+    <span class="font-mono">Drag to rotate Ψ₂ · Click to collide</span>
+  </div>
+</div>
+
+<script>
+  (() => {
+    const stageEl = document.getElementById('hic-stage');
+    const trailsCanvas = document.getElementById('hic-trails') as HTMLCanvasElement | null;
+    const overlayCanvas = document.getElementById('hic-overlay') as HTMLCanvasElement | null;
+    const slider = document.getElementById('hic-impact') as HTMLInputElement | null;
+    const readoutEl = document.getElementById('hic-readout');
+    const badgeEl = document.getElementById('hic-centrality');
+    const btnV3 = document.getElementById('hic-v3');
+    const btnBField = document.getElementById('hic-bfield');
+    const btnCollide = document.getElementById('hic-collide');
+
+    if (!stageEl || !trailsCanvas || !overlayCanvas || !slider || !readoutEl || !badgeEl) return;
+
+    const tctx = trailsCanvas.getContext('2d');
+    const octx = overlayCanvas.getContext('2d');
+    if (!tctx || !octx) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const state = {
+      bFrac: 0.46,
+      psi2: 0.0,
+      psi3: 0.55,
+      enableV3: false,
+      enableBField: true,
+      flash: 0.0,
+      w: 0,
+      h: 0,
+      R: 50,
+      dragging: false,
+      dragMoved: false,
+      dragStartAngle: 0,
+      dragStartPsi2: 0,
+      visible: true,
+    };
+
+    const palette = {
+      primary: '#2563eb',
+      harmonic: '#059669',
+      muted: '#71717a',
+      border: '#d4d3ce',
+    };
+
+    function syncTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const cs = getComputedStyle(document.documentElement);
+      palette.primary = cs.getPropertyValue('--accent').trim() || (isDark ? '#60a5fa' : '#2563eb');
+      palette.harmonic = isDark ? '#34d399' : '#059669';
+      palette.muted = cs.getPropertyValue('--muted').trim() || (isDark ? '#a1a1aa' : '#71717a');
+      palette.border = cs.getPropertyValue('--border-strong').trim() || (isDark ? '#343946' : '#d4d3ce');
+    }
+
+    // Deterministic projected Woods-Saxon-like nucleon distribution
+    function makeNucleons(seedOffset: number, count: number) {
+      let s = seedOffset >>> 0;
+      const rand = () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+      const pts: Array<{ ux: number; uy: number }> = [];
+      for (let i = 0; i < count; i++) {
+        const u = rand();
+        const r = Math.sqrt(Math.max(0, 1 - Math.pow(u, 0.66))) * 0.94;
+        const theta = rand() * Math.PI * 2;
+        pts.push({ ux: r * Math.cos(theta), uy: r * Math.sin(theta) });
+      }
+      return pts;
+    }
+
+    let nucleonsA = makeNucleons(13701, 34);
+    let nucleonsB = makeNucleons(27183, 34);
+
+    function getFlowParams() {
+      const b = state.bFrac;
+      const v2Phys = Math.max(
+        0,
+        0.115 * Math.sin(Math.min(1, b / 0.62) * (Math.PI * 0.62)) * (1 - 0.35 * Math.pow(b, 3))
+      );
+      const v2Vis = Math.min(0.24, v2Phys * 2.15);
+      const v3Phys = state.enableV3 ? 0.032 * (0.75 + 0.5 * (1 - b)) : 0;
+      const v3Vis = state.enableV3 ? 0.095 : 0;
+      return { v2Phys, v2Vis, v3Phys, v3Vis };
+    }
+
+    function angularWeight(phi: number, v2Vis: number, v3Vis: number) {
+      return (
+        1 +
+        2 * v2Vis * Math.cos(2 * (phi - state.psi2)) +
+        2 * v3Vis * Math.cos(3 * (phi - state.psi3))
+      );
+    }
+
+    function sampleFlowAngle(v2Vis: number, v3Vis: number) {
+      const maxW = 1 + 2 * v2Vis + 2 * v3Vis;
+      for (let tries = 0; tries < 20; tries++) {
+        const phi = Math.random() * Math.PI * 2;
+        if (Math.random() * maxW <= angularWeight(phi, v2Vis, v3Vis)) return phi;
+      }
+      return Math.random() * Math.PI * 2;
+    }
+
+    function sampleOverlapPoint() {
+      const cx = state.w * 0.5;
+      const cy = state.h * 0.5;
+      const R = state.R;
+      const d = state.bFrac * R;
+      const cosP = Math.cos(state.psi2);
+      const sinP = Math.sin(state.psi2);
+      const xMax = Math.max(4, R - d);
+      const yMax = Math.sqrt(Math.max(16, R * R - d * d));
+
+      for (let tries = 0; tries < 24; tries++) {
+        const lx = (Math.random() * 2 - 1) * xMax;
+        const ly = (Math.random() * 2 - 1) * yMax;
+        const da2 = (lx + d) * (lx + d) + ly * ly;
+        const db2 = (lx - d) * (lx - d) + ly * ly;
+        if (da2 <= R * R && db2 <= R * R) {
+          return {
+            x: cx + lx * cosP - ly * sinP,
+            y: cy + lx * sinP + ly * cosP,
+          };
+        }
+      }
+      return { x: cx, y: cy };
+    }
+
+    interface Particle {
+      x: number;
+      y: number;
+      phi: number;
+      speed: number;
+      omega: number;
+      age: number;
+      maxAge: number;
+      accent: boolean;
+    }
+
+    const MAX_PARTICLES = 180;
+    const particles: Particle[] = [];
+
+    function spawnParticle(p: Partial<Particle>, staggerAge = false): Particle {
+      const { v2Vis, v3Vis } = getFlowParams();
+      const origin = sampleOverlapPoint();
+      const phi = sampleFlowAngle(v2Vis, v3Vis);
+      const boost = angularWeight(phi, v2Vis * 0.75, v3Vis * 0.65);
+      const speed = (1.1 + Math.random() * 1.1) * (0.78 + 0.34 * boost);
+      const charge = Math.random() < 0.5 ? 1 : -1;
+      const age = staggerAge ? Math.random() * 72 : 0;
+
+      p.x = origin.x;
+      p.y = origin.y;
+      p.phi = phi;
+      p.speed = speed;
+      p.omega = (charge * 0.0085) / (0.65 + speed * 0.55);
+      p.age = age;
+      p.maxAge = 55 + Math.random() * 55;
+      p.accent = Math.cos(2 * (phi - state.psi2)) > 0.25 || Math.random() < 0.22;
+
+      if (staggerAge && age > 0) {
+        const dist = speed * age * 0.82;
+        p.x += Math.cos(phi) * dist;
+        p.y += Math.sin(phi) * dist;
+      }
+      return p as Particle;
+    }
+
+    function initParticles() {
+      particles.length = 0;
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        particles.push(spawnParticle({}, true));
+      }
+    }
+
+    function activeParticleCount() {
+      const overlapFactor = Math.max(0.28, Math.pow(1 - state.bFrac, 0.85));
+      return Math.floor(MAX_PARTICLES * overlapFactor);
+    }
+
+    function styleToggle(btn: HTMLElement | null, active: boolean) {
+      if (!btn) return;
+      if (active) {
+        btn.style.backgroundColor = 'var(--accent-soft)';
+        btn.style.color = 'var(--accent)';
+        btn.style.borderColor = 'var(--accent)';
+      } else {
+        btn.style.backgroundColor = 'transparent';
+        btn.style.color = 'var(--muted)';
+        btn.style.borderColor = 'var(--border)';
+      }
+    }
+
+    function updateHud() {
+      const { v2Phys, v3Phys } = getFlowParams();
+      const b = state.bFrac;
+      const v3Str = state.enableV3 ? ` · v₃≈${v3Phys.toFixed(2)}` : '';
+      readoutEl!.textContent = `${b.toFixed(2)} · v₂≈${v2Phys.toFixed(2)}${v3Str}`;
+
+      let label = 'Mid-Central';
+      if (b < 0.16) label = 'Central';
+      else if (b > 0.6) label = 'Peripheral';
+      const deg = Math.round((((state.psi2 * 180) / Math.PI) % 180 + 180) % 180);
+      badgeEl!.textContent = `${label} · Ψ₂ = ${deg}°`;
+
+      styleToggle(btnV3, state.enableV3);
+      styleToggle(btnBField, state.enableBField);
+    }
+
+    function clearTrails() {
+      if (!state.w || !state.h) return;
+      tctx!.clearRect(0, 0, state.w, state.h);
+    }
+
+    function resize() {
+      const rect = stageEl!.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.w = rect.width;
+      state.h = rect.height;
+      state.R = Math.min(rect.width * 0.15, rect.height * 0.24, 52);
+
+      [trailsCanvas!, overlayCanvas!].forEach((c) => {
+        c.width = Math.floor(rect.width * dpr);
+        c.height = Math.floor(rect.height * dpr);
+        c.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+
+      clearTrails();
+      initParticles();
+      renderFrame(1);
+    }
+
+    function triggerBurst(resampleNucleons = false) {
+      if (resampleNucleons) {
+        const seed = Math.floor(Math.random() * 100000);
+        nucleonsA = makeNucleons(seed + 11, 34);
+        nucleonsB = makeNucleons(seed + 97, 34);
+        if (state.enableV3) state.psi3 = Math.random() * ((Math.PI * 2) / 3);
+      }
+      state.flash = 1.0;
+      const n = activeParticleCount();
+      for (let i = 0; i < n; i++) {
+        spawnParticle(particles[i], false);
+      }
+      if (reducedMotion) renderFrame(1);
+    }
+
+    function renderFrame(dt: number) {
+      const { w, h, R, bFrac, psi2 } = state;
+      if (!w || !h) return;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const d = bFrac * R;
+      const { v2Vis, v3Vis } = getFlowParams();
+
+      // 1) Transparent Trails Canvas: destination-out fade avoids 8-bit light-mode ghosting
+      //    and lets the subtle editorial dot-grid show cleanly behind tracks.
+      tctx!.save();
+      tctx!.globalCompositeOperation = 'destination-out';
+      tctx!.fillStyle = `rgba(0, 0, 0, ${Math.min(0.28, 0.13 * dt)})`;
+      tctx!.fillRect(0, 0, w, h);
+      tctx!.restore();
+
+      const activeN = activeParticleCount();
+      tctx!.lineWidth = 1.25;
+      tctx!.lineCap = 'round';
+
+      for (let i = 0; i < activeN; i++) {
+        const p = particles[i];
+        if (state.enableBField) {
+          p.phi += p.omega * dt;
+        }
+        const nx = p.x + Math.cos(p.phi) * p.speed * dt;
+        const ny = p.y + Math.sin(p.phi) * p.speed * dt;
+
+        const life = p.age / p.maxAge;
+        const env = Math.sin(Math.min(1, life) * Math.PI);
+        tctx!.globalAlpha = Math.max(0.06, env * (p.accent ? 0.72 : 0.34));
+        tctx!.strokeStyle = p.accent ? palette.primary : palette.muted;
+        tctx!.beginPath();
+        tctx!.moveTo(p.x, p.y);
+        tctx!.lineTo(nx, ny);
+        tctx!.stroke();
+
+        p.x = nx;
+        p.y = ny;
+        p.age += dt;
+
+        if (p.age >= p.maxAge || p.x < -12 || p.x > w + 12 || p.y < -12 || p.y > h + 12) {
+          spawnParticle(p, false);
+        }
+      }
+      tctx!.globalAlpha = 1;
+
+      // 2) Crisp Overlay Canvas: Nuclei, Almond Overlap, Participants, Polar dN/dphi
+      octx!.clearRect(0, 0, w, h);
+      octx!.save();
+      octx!.translate(cx, cy);
+
+      const polarR = Math.min(w * 0.38, h * 0.40);
+
+      // Subtle polar reference circle
+      octx!.beginPath();
+      octx!.arc(0, 0, polarR, 0, Math.PI * 2);
+      octx!.strokeStyle = palette.border;
+      octx!.globalAlpha = 0.5;
+      octx!.lineWidth = 1;
+      octx!.setLineDash([3, 4]);
+      octx!.stroke();
+      octx!.setLineDash([]);
+
+      // Live dN/dphi harmonic contour
+      octx!.beginPath();
+      const steps = 120;
+      for (let s = 0; s <= steps; s++) {
+        const ang = (s / steps) * Math.PI * 2;
+        const r = polarR * (0.72 + 0.28 * angularWeight(ang, v2Vis * 1.15, v3Vis * 1.15));
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * r;
+        if (s === 0) octx!.moveTo(px, py);
+        else octx!.lineTo(px, py);
+      }
+      octx!.closePath();
+      octx!.strokeStyle = palette.harmonic;
+      octx!.globalAlpha = 0.68;
+      octx!.lineWidth = 1.35;
+      octx!.stroke();
+
+      // Rotate into reaction-plane frame (x' along Psi_2)
+      octx!.rotate(psi2);
+
+      // Reaction plane axis line
+      octx!.beginPath();
+      octx!.moveTo(-polarR * 1.16, 0);
+      octx!.lineTo(polarR * 1.16, 0);
+      octx!.strokeStyle = palette.muted;
+      octx!.globalAlpha = 0.26;
+      octx!.lineWidth = 1;
+      octx!.setLineDash([4, 4]);
+      octx!.stroke();
+      octx!.setLineDash([]);
+
+      // Almond overlap fill (intersection of disk A at -d and disk B at +d)
+      octx!.save();
+      octx!.beginPath();
+      octx!.arc(-d, 0, R, 0, Math.PI * 2);
+      octx!.clip();
+      octx!.beginPath();
+      octx!.arc(d, 0, R, 0, Math.PI * 2);
+      octx!.fillStyle = palette.primary;
+      octx!.globalAlpha = 0.09 + state.flash * 0.24;
+      octx!.fill();
+      octx!.restore();
+
+      // Two colliding nuclei outlines
+      octx!.globalAlpha = 0.42;
+      octx!.strokeStyle = palette.muted;
+      octx!.lineWidth = 1.1;
+      octx!.beginPath();
+      octx!.arc(-d, 0, R, 0, Math.PI * 2);
+      octx!.stroke();
+      octx!.beginPath();
+      octx!.arc(d, 0, R, 0, Math.PI * 2);
+      octx!.stroke();
+
+      // Glauber nucleons: participants vs spectators
+      const nucR = Math.max(2.0, R * 0.055);
+      const drawNucleus = (pts: Array<{ ux: number; uy: number }>, centerX: number, otherX: number) => {
+        for (const pt of pts) {
+          const x = centerX + pt.ux * R;
+          const y = pt.uy * R;
+          const dxOther = x - otherX;
+          const isParticipant = dxOther * dxOther + y * y <= R * R;
+
+          octx!.beginPath();
+          octx!.arc(x, y, isParticipant ? nucR * 1.12 : nucR * 0.85, 0, Math.PI * 2);
+          if (isParticipant) {
+            octx!.fillStyle = palette.primary;
+            octx!.globalAlpha = 0.82;
+            octx!.fill();
+          } else {
+            octx!.strokeStyle = palette.muted;
+            octx!.globalAlpha = 0.36;
+            octx!.lineWidth = 0.9;
+            octx!.stroke();
+          }
+        }
+      };
+
+      drawNucleus(nucleonsA, -d, d);
+      drawNucleus(nucleonsB, d, -d);
+
+      octx!.restore();
+
+      if (state.flash > 0.005) {
+        state.flash *= Math.pow(0.9, dt);
+      } else {
+        state.flash = 0;
+      }
+    }
+
+    // Controls
+    slider.addEventListener('input', () => {
+      state.bFrac = parseFloat(slider.value);
+      updateHud();
+      if (reducedMotion) renderFrame(1);
+    });
+
+    btnV3?.addEventListener('click', () => {
+      state.enableV3 = !state.enableV3;
+      if (state.enableV3) state.psi3 = Math.random() * ((Math.PI * 2) / 3);
+      updateHud();
+      if (reducedMotion) renderFrame(1);
+    });
+
+    btnBField?.addEventListener('click', () => {
+      state.enableBField = !state.enableBField;
+      updateHud();
+    });
+
+    btnCollide?.addEventListener('click', () => triggerBurst(true));
+
+    // Pointer interactions: drag to rotate Psi_2, click to collide
+    stageEl.addEventListener('pointerdown', (e) => {
+      const rect = stageEl.getBoundingClientRect();
+      const dx = e.clientX - rect.left - state.w * 0.5;
+      const dy = e.clientY - rect.top - state.h * 0.5;
+      state.dragging = true;
+      state.dragMoved = false;
+      state.dragStartAngle = Math.atan2(dy, dx);
+      state.dragStartPsi2 = state.psi2;
+      stageEl.setPointerCapture(e.pointerId);
+    });
+
+    stageEl.addEventListener('pointermove', (e) => {
+      if (!state.dragging) return;
+      const rect = stageEl.getBoundingClientRect();
+      const dx = e.clientX - rect.left - state.w * 0.5;
+      const dy = e.clientY - rect.top - state.h * 0.5;
+      const delta = Math.atan2(dy, dx) - state.dragStartAngle;
+      if (Math.abs(delta) > 0.02) state.dragMoved = true;
+      state.psi2 = state.dragStartPsi2 + delta;
+      updateHud();
+      if (reducedMotion) renderFrame(1);
+    });
+
+    stageEl.addEventListener('pointerup', (e) => {
+      if (!state.dragging) return;
+      state.dragging = false;
+      if (stageEl.hasPointerCapture(e.pointerId)) {
+        stageEl.releasePointerCapture(e.pointerId);
+      }
+      if (!state.dragMoved) triggerBurst(false);
+    });
+
+    // Pause when scrolled off-screen to save battery
+    const io = new IntersectionObserver(
+      (entries) => {
+        state.visible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(stageEl);
+
+    let lastTime = performance.now();
+    function loop(now: number) {
+      if (!reducedMotion && state.visible && !document.hidden) {
+        const dt = Math.min(2.0, Math.max(0.2, (now - lastTime) / 16.6667));
+        renderFrame(dt);
+      }
+      lastTime = now;
+      requestAnimationFrame(loop);
+    }
+
+    syncTheme();
+    updateHud();
+    resize();
+
+    window.addEventListener('resize', resize);
+    window.addEventListener('themechange', () => {
+      syncTheme();
+      clearTrails();
+      renderFrame(1);
+    });
+
+    if (!reducedMotion) {
+      requestAnimationFrame(loop);
+    }
+  })();
+</script>

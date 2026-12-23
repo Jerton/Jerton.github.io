@@ -1,0 +1,14 @@
+---
+import { SITE } from '../config/site';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="border-t border-[var(--border)]">
+  <div class="max-w-3xl mx-auto px-5 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--muted)]">
+    <p>© {year} {SITE.title}</p>
+    <p class="font-mono text-[11px] tracking-tight">
+      {SITE.affiliation} · {SITE.location}
+    </p>
+  </div>
+</footer>

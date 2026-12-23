@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+---
+
+<BaseLayout title="Notes" description="Writing, physics notes, and technical essays by Yutong Ji.">
+  <div class="space-y-10">
+    <header class="space-y-2.5 border-b border-[var(--border)] pb-6">
+      <p class="text-xs font-mono uppercase tracking-wider text-[var(--muted)]">Writing</p>
+      <h1 class="font-serif text-3xl font-medium tracking-tight text-[var(--ink)]">Notes</h1>
+      <p class="text-sm leading-relaxed text-[var(--muted)] max-w-xl">
+        Occasional notes on physics, computational tools, and side experiments.
+      </p>
+    </header>
+
+    {notes.length === 0 ? (
+      <p class="text-sm text-[var(--muted)]">No notes published yet.</p>
+    ) : (
+      <ul class="divide-y divide-[var(--border)]">
+        {notes.map((note) => (
+          <li class="py-5 first:pt-0">
+            <a href={`/notes/${note.id}/`} class="group block space-y-1.5">
+              <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+                <h2 class="text-base font-medium text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                  {note.data.title}
+                </h2>
+                <time
+                  datetime={note.data.pubDate.toISOString()}
+                  class="text-xs font-mono text-[var(--muted)] shrink-0"
+                >
+                  {note.data.pubDate.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </time>
+              </div>
+              <p class="text-sm text-[var(--muted)] leading-relaxed">{note.data.description}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+</BaseLayout>

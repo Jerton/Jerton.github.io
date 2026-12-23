@@ -1,0 +1,56 @@
+---
+import ThemeToggle from './ThemeToggle.astro';
+import { SITE } from '../config/site';
+
+const pathname = Astro.url.pathname;
+
+const navItems = [
+  { label: 'About', href: '/' },
+  { label: 'Lab', href: '/lab/' },
+  ...(SITE.features.showNotes ? [{ label: 'Notes', href: '/notes/' }] : []),
+  ...(SITE.features.showPublications ? [{ label: 'Publications', href: '/publications/' }] : []),
+];
+
+const isActive = (href: string) => {
+  if (href === '/') return pathname === '/' || pathname === '';
+  return pathname.startsWith(href);
+};
+---
+
+<header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
+  <div class="max-w-3xl mx-auto px-5 sm:px-6 h-14 flex items-center justify-between gap-4">
+    <a
+      href="/"
+      class="group inline-flex items-center gap-2.5 text-sm font-medium tracking-tight text-[var(--ink)] hover:opacity-85 transition-opacity"
+    >
+      <span class="h-6 w-6 rounded-md border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center text-[var(--accent)] font-mono text-[11px] font-semibold group-hover:border-[var(--border-strong)] transition-colors">
+        YJ
+      </span>
+      <span>{SITE.title}</span>
+    </a>
+
+    <div class="flex items-center gap-1 sm:gap-2">
+      <nav aria-label="Main navigation" class="flex items-center gap-1">
+        {navItems.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <a
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              class:list={[
+                'px-2.5 py-1.5 rounded-lg text-[13px] transition-colors',
+                active
+                  ? 'text-[var(--ink)] font-medium bg-[var(--surface-subtle)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)]/60',
+              ]}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
+      <div class="h-4 w-px bg-[var(--border)] mx-1" aria-hidden="true"></div>
+      <ThemeToggle />
+    </div>
+  </div>
+</header>

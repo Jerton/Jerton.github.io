@@ -1,0 +1,234 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+const { title, summary, date, status, tags, demoUrl, repoUrl, visual } = project.data;
+const primaryHref = demoUrl ?? repoUrl ?? '#';
+const year = date.getFullYear();
+---
+
+<article class="card-interactive group flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+  <!-- Minimalist schematic visual header -->
+  <a
+    href={primaryHref}
+    target="_blank"
+    rel="noopener noreferrer"
+    tabindex="-1"
+    aria-hidden="true"
+    class="block h-32 border-b border-[var(--border)] bg-[var(--surface-subtle)]/70 editorial-dot-grid relative overflow-hidden"
+  >
+    {visual === 'flow' && (
+      <svg class="w-full h-full text-[var(--ink)]" viewBox="0 0 320 128" fill="none">
+        <!-- Polar reference grid -->
+        <circle cx="160" cy="64" r="46" stroke="currentColor" stroke-opacity="0.10" stroke-width="1" stroke-dasharray="3 3" />
+        <circle cx="160" cy="64" r="28" stroke="currentColor" stroke-opacity="0.10" stroke-width="1" />
+        <line x1="90" y1="64" x2="230" y2="64" stroke="currentColor" stroke-opacity="0.10" stroke-width="1" />
+        <line x1="160" y1="12" x2="160" y2="116" stroke="currentColor" stroke-opacity="0.10" stroke-width="1" />
+        <!-- Elliptic flow v2 azimuthal distribution schematic -->
+        <path
+          d="M 212 64 C 212 48, 192 36, 160 36 C 128 36, 108 48, 108 64 C 108 80, 128 92, 160 92 C 192 92, 212 80, 212 64 Z"
+          stroke="var(--accent)"
+          stroke-width="1.6"
+          fill="var(--accent)"
+          fill-opacity="0.09"
+          class="transition-transform duration-300 origin-center group-hover:scale-[1.03]"
+        />
+        <!-- Higher-order harmonic hint -->
+        <path
+          d="M 200 64 C 196 44, 178 28, 160 30 C 142 32, 124 44, 120 64 C 124 84, 142 96, 160 98 C 178 100, 196 84, 200 64 Z"
+          stroke="currentColor"
+          stroke-opacity="0.28"
+          stroke-width="1"
+          stroke-dasharray="4 3"
+        />
+        <circle cx="160" cy="64" r="2.5" fill="var(--accent)" />
+        <circle cx="212" cy="64" r="2.5" fill="var(--accent)" fill-opacity="0.7" />
+        <circle cx="108" cy="64" r="2.5" fill="var(--accent)" fill-opacity="0.7" />
+      </svg>
+    )}
+
+    {visual === 'isochrone' && (
+      <svg class="w-full h-full text-[var(--ink)]" viewBox="0 0 320 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Faint BFS hop-radius reference rings -->
+        <circle cx="154" cy="66" r="24" stroke="currentColor" stroke-opacity="0.07" stroke-width="1" stroke-dasharray="2 3" />
+        <circle cx="154" cy="66" r="52" stroke="currentColor" stroke-opacity="0.06" stroke-width="1" stroke-dasharray="2 3" />
+        <circle cx="154" cy="66" r="84" stroke="currentColor" stroke-opacity="0.05" stroke-width="1" stroke-dasharray="2 3" />
+
+        <!-- Depth 3: outer BFS frontier branches -->
+        <g stroke="var(--accent)" stroke-opacity="0.28" stroke-width="1">
+          <!-- East & NE frontier -->
+          <path d="M 218 46 L 244 36 L 266 32" />
+          <path d="M 218 46 L 242 54 L 268 58" />
+          <path d="M 206 28 L 226 18 L 250 16" />
+          <path d="M 206 28 L 216 14" />
+          <!-- SE frontier -->
+          <path d="M 214 84 L 242 82 L 270 78" />
+          <path d="M 214 84 L 236 98 L 260 106" />
+          <path d="M 192 98 L 210 112 L 232 116" />
+          <!-- South & SW frontier -->
+          <path d="M 152 102 L 166 116" />
+          <path d="M 152 102 L 132 114 L 108 116" />
+          <path d="M 110 92 L 86 102 L 64 108" />
+          <path d="M 110 92 L 88 86 L 62 84" />
+          <!-- West & NW frontier -->
+          <path d="M 96 62 L 70 64 L 48 68" />
+          <path d="M 96 62 L 74 48 L 52 40" />
+          <path d="M 116 36 L 94 26 L 72 22" />
+          <path d="M 116 36 L 108 18 L 94 12" />
+          <!-- North frontier -->
+          <path d="M 164 28 L 160 14" />
+          <path d="M 164 28 L 184 16 L 200 12" />
+        </g>
+
+        <!-- Depth 2: secondary BFS branches -->
+        <g stroke="var(--accent)" stroke-opacity="0.56" stroke-width="1.3">
+          <path d="M 188 56 L 218 46" />
+          <path d="M 188 56 L 214 84" />
+          <path d="M 178 42 L 206 28" />
+          <path d="M 178 42 L 164 28" />
+          <path d="M 174 84 L 192 98" />
+          <path d="M 174 84 L 152 102" />
+          <path d="M 128 78 L 152 102" />
+          <path d="M 128 78 L 110 92" />
+          <path d="M 124 58 L 96 62" />
+          <path d="M 124 58 L 116 36" />
+          <path d="M 142 40 L 116 36" />
+          <path d="M 142 40 L 164 28" />
+        </g>
+
+        <!-- Depth 1: primary spokes radiating from root origin -->
+        <g stroke="var(--accent)" stroke-opacity="0.9" stroke-width="1.7">
+          <path d="M 154 66 L 188 56" />
+          <path d="M 154 66 L 178 42" />
+          <path d="M 154 66 L 174 84" />
+          <path d="M 154 66 L 128 78" />
+          <path d="M 154 66 L 124 58" />
+          <path d="M 154 66 L 142 40" />
+        </g>
+
+        <!-- Frontier terminal nodes (Depth 3) -->
+        <g fill="var(--accent)" fill-opacity="0.45">
+          <circle cx="266" cy="32" r="1.5" />
+          <circle cx="268" cy="58" r="1.5" />
+          <circle cx="250" cy="16" r="1.5" />
+          <circle cx="270" cy="78" r="1.5" />
+          <circle cx="260" cy="106" r="1.5" />
+          <circle cx="232" cy="116" r="1.5" />
+          <circle cx="108" cy="116" r="1.5" />
+          <circle cx="64" cy="108" r="1.5" />
+          <circle cx="62" cy="84" r="1.5" />
+          <circle cx="48" cy="68" r="1.5" />
+          <circle cx="52" cy="40" r="1.5" />
+          <circle cx="72" cy="22" r="1.5" />
+          <circle cx="94" cy="12" r="1.5" />
+          <circle cx="200" cy="12" r="1.5" />
+        </g>
+
+        <!-- Intermediate junction nodes (Depth 1 & 2) -->
+        <g fill="var(--accent)" fill-opacity="0.78">
+          <circle cx="188" cy="56" r="2.1" />
+          <circle cx="178" cy="42" r="2.1" />
+          <circle cx="174" cy="84" r="2.1" />
+          <circle cx="128" cy="78" r="2.1" />
+          <circle cx="124" cy="58" r="2.1" />
+          <circle cx="142" cy="40" r="2.1" />
+          <circle cx="218" cy="46" r="1.8" />
+          <circle cx="214" cy="84" r="1.8" />
+          <circle cx="206" cy="28" r="1.8" />
+          <circle cx="164" cy="28" r="1.8" />
+          <circle cx="152" cy="102" r="1.8" />
+          <circle cx="110" cy="92" r="1.8" />
+          <circle cx="96" cy="62" r="1.8" />
+          <circle cx="116" cy="36" r="1.8" />
+        </g>
+
+        <!-- Root origin node (PKU East Gate) -->
+        <circle cx="154" cy="66" r="7.5" fill="var(--accent)" fill-opacity="0.16" />
+        <circle cx="154" cy="66" r="3.4" fill="var(--accent)" />
+      </svg>
+    )}
+
+    {visual === 'generic' && (
+      <svg class="w-full h-full text-[var(--ink)]" viewBox="0 0 320 128" fill="none">
+        <rect x="116" y="32" width="88" height="64" rx="10" stroke="var(--accent)" stroke-opacity="0.5" stroke-width="1.4" fill="var(--accent)" fill-opacity="0.06" />
+        <line x1="132" y1="54" x2="188" y2="54" stroke="currentColor" stroke-opacity="0.3" stroke-width="1.5" stroke-linecap="round" />
+        <line x1="132" y1="68" x2="172" y2="68" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.5" stroke-linecap="round" />
+      </svg>
+    )}
+
+    <div class="absolute top-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-mono">
+      <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--surface)]/90 border border-[var(--border)] text-[var(--ink-secondary)]">
+        <span
+          class:list={[
+            'h-1.5 w-1.5 rounded-full',
+            status === 'Live' ? 'bg-emerald-500' : 'bg-[var(--muted)]',
+          ]}
+        ></span>
+        {status}
+      </span>
+      <span class="text-[var(--muted)]">{year}</span>
+    </div>
+  </a>
+
+  <!-- Card body -->
+  <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+    <div class="space-y-2">
+      <h3 class="text-[15px] font-semibold tracking-tight text-[var(--ink)]">
+        <a
+          href={primaryHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-[var(--accent)] transition-colors"
+        >
+          {title}
+        </a>
+      </h3>
+      <p class="text-[13px] leading-relaxed text-[var(--muted)]">
+        {summary}
+      </p>
+    </div>
+
+    <div class="space-y-3 pt-1">
+      {tags.length > 0 && (
+        <div class="flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--muted)]">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div class="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-xs">
+        {demoUrl ? (
+          <a
+            href={demoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
+          >
+            <span>Open App</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          <span></span>
+        )}
+        {repoUrl && (
+          <a
+            href={repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 text-[var(--muted)] hover:text-[var(--ink)] transition-colors font-mono text-[11px]"
+          >
+            <span>GitHub</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        )}
+      </div>
+    </div>
+  </div>
+</article>

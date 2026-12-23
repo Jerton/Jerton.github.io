@@ -1,0 +1,202 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroVisual from '../components/HeroVisual.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { SITE } from '../config/site';
+import { PUBLICATIONS } from '../data/publications';
+
+const featuredProjects = (await getCollection('projects'))
+  .filter((entry) => entry.data.featured)
+  .sort((a, b) => a.data.order - b.data.order || b.data.date.valueOf() - a.data.date.valueOf());
+
+const recentNotes = SITE.features.showNotes
+  ? (await getCollection('notes', ({ data }) => !data.draft))
+      .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+      .slice(0, 4)
+  : [];
+
+const selectedPublications = SITE.features.showPublications
+  ? PUBLICATIONS.filter((p) => p.selected ?? true)
+  : [];
+---
+
+<BaseLayout>
+  <div class="space-y-14 sm:space-y-16">
+    <!-- Modular Hero Visual Placeholder -->
+    <section aria-label="Banner">
+      <HeroVisual />
+    </section>
+
+    <!-- Intro & Portrait (Avatar stays on the right at all viewport widths) -->
+    <section class="grid grid-cols-[1fr_104px] sm:grid-cols-[1fr_168px] sm:grid-rows-[auto_1fr] gap-x-5 sm:gap-x-10 gap-y-5 items-start">
+      <!-- Name & Affiliation (always left) -->
+      <div class="col-start-1 row-start-1 space-y-2 self-center sm:self-start">
+        <h1 class="font-serif text-3xl sm:text-[2.25rem] font-medium tracking-tight leading-[1.15] text-[var(--ink)]">
+          {SITE.title}
+          <span class="font-sans text-lg sm:text-xl font-normal text-[var(--muted)] ml-1.5">
+            ({SITE.handle})
+          </span>
+        </h1>
+        <p class="text-sm text-[var(--muted)]">
+          {SITE.role} · {SITE.affiliation}
+        </p>
+      </div>
+
+      <!-- Portrait Avatar (always right; spans both rows on sm+) -->
+      <div class="col-start-2 row-start-1 sm:row-span-2 justify-self-end">
+        <div class="w-[104px] sm:w-[168px] aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface-subtle)] shadow-sm">
+          <img
+            src={SITE.avatar}
+            alt={`Portrait of ${SITE.title}`}
+            width="168"
+            height="224"
+            loading="eager"
+            decoding="async"
+            class="w-full h-full object-cover object-top"
+          />
+        </div>
+      </div>
+
+      <!-- Bio & Contact Links (full-width below on mobile, left col row 2 on sm+) -->
+      <div class="col-span-2 sm:col-span-1 sm:col-start-1 sm:row-start-2 space-y-5">
+        <div class="space-y-3 text-[15px] leading-[1.7] text-[var(--ink-secondary)]">
+          {SITE.bio.map((paragraph) => <p>{paragraph}</p>)}
+        </div>
+
+        <!-- Contact Links -->
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          {SITE.social.map((item) => (
+            <a
+              href={item.href}
+              target={item.external ? '_blank' : undefined}
+              rel={item.external ? 'noopener noreferrer' : undefined}
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] transition-colors"
+            >
+              {item.icon === 'mail' && (
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="20" height="16" x="2" y="4" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+              )}
+              {item.icon === 'github' && (
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                </svg>
+              )}
+              {item.icon === 'linkedin' && (
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z" />
+                </svg>
+              )}
+              <span>{item.label}</span>
+              {item.external && <span class="text-[var(--muted)]" aria-hidden="true">↗</span>}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Selected Lab Builds -->
+    <section class="space-y-5" aria-labelledby="lab-heading">
+      <div class="flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-2.5">
+        <h2 id="lab-heading" class="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted)]">
+          Lab &amp; Builds
+        </h2>
+        <a
+          href="/lab/"
+          class="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
+        >
+          View all →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {featuredProjects.map((project) => <ProjectCard project={project} />)}
+      </div>
+    </section>
+
+    <!-- Education -->
+    <section class="space-y-5" aria-labelledby="education-heading">
+      <div class="flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-2.5">
+        <h2 id="education-heading" class="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted)]">
+          Education
+        </h2>
+      </div>
+
+      <ol class="space-y-4">
+        {SITE.education.map((edu) => (
+          <li class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-4">
+            <div class="space-y-0.5">
+              <div class="text-sm font-medium text-[var(--ink)]">{edu.degree}</div>
+              <div class="text-[13px] text-[var(--muted)]">{edu.institution}</div>
+              {edu.detail && (
+                <div class="text-xs text-[var(--muted)] pt-0.5">{edu.detail}</div>
+              )}
+            </div>
+            <span class="text-xs font-mono text-[var(--muted)] shrink-0">{edu.period}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <!-- Optional: Recent Notes (enabled via SITE.features.showNotes) -->
+    {SITE.features.showNotes && recentNotes.length > 0 && (
+      <section class="space-y-5" aria-labelledby="notes-heading">
+        <div class="flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-2.5">
+          <h2 id="notes-heading" class="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Recent Notes
+          </h2>
+          <a href="/notes/" class="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] transition-colors">
+            All notes →
+          </a>
+        </div>
+        <ul class="divide-y divide-[var(--border)]">
+          {recentNotes.map((note) => (
+            <li class="py-3 first:pt-0 last:pb-0">
+              <a
+                href={`/notes/${note.id}/`}
+                class="group flex flex-col sm:flex-row sm:items-baseline justify-between gap-1"
+              >
+                <span class="text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                  {note.data.title}
+                </span>
+                <time
+                  datetime={note.data.pubDate.toISOString()}
+                  class="text-xs font-mono text-[var(--muted)] shrink-0"
+                >
+                  {note.data.pubDate.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </time>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <!-- Optional: Publications (enabled via SITE.features.showPublications) -->
+    {SITE.features.showPublications && selectedPublications.length > 0 && (
+      <section class="space-y-5" aria-labelledby="publications-heading">
+        <div class="flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-2.5">
+          <h2 id="publications-heading" class="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Publications
+          </h2>
+        </div>
+        <ul class="space-y-4">
+          {selectedPublications.map((pub) => (
+            <li class="space-y-1">
+              <div class="text-sm font-medium text-[var(--ink)]">{pub.title}</div>
+              <div class="text-xs text-[var(--muted)]">
+                {pub.authors.join(', ')} · <span class="italic">{pub.venue}</span> ({pub.year})
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</BaseLayout>
